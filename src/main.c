@@ -1,17 +1,12 @@
-#include "stm32f1xx_hal.h"
+#include "stm32f1xx.h"
 #include <stdio.h>
 #include "midea.h"
 #include <math.h>
 #include "tft.h"
 
-ADC_HandleTypeDef hadc1;
-
-SPI_HandleTypeDef hspi1;
-
-TIM_HandleTypeDef htim3;
-TIM_HandleTypeDef htim4;
-
 void clock_init(void);
+void systick_init(void);
+uint32_t millis(void);
 void gpio_init(void);
 void tim3_init(void);
 void tim4_init(void);
@@ -21,6 +16,7 @@ void adc1_poll(void);
 uint16_t adc1_getvalue(void);
 void spi1_init(void);
 void spi1_master_transmit(uint8_t data);
+void spi1_master_transmit_buf(const uint8_t *data, uint16_t len);
 
 float temp;
 uint16_t previous_time = 0;
@@ -34,98 +30,56 @@ uint16_t buffer[450];
 uint16_t x = 0;
 uint16_t y = 0;
 uint32_t start_time;
+static volatile uint32_t systick_ms = 0;
+
+void SysTick_Handler(void)
+{
+  systick_ms++;
+}
+
+void systick_init(void)
+{
+  SysTick_Config(64000); // 64 MHz / 64000 = 1 kHz (1 ms)
+}
+
+uint32_t millis(void)
+{
+  return systick_ms;
+}
 
 int main(void)
 {
-
-  HAL_Init();
-
   clock_init();
+  systick_init();
   gpio_init();
-  MX_ADC1_Init();
   tim3_init();
   tim4_init();
   spi1_init();
   adc1_init();
-	HAL_ADCEx_Calibration_Start(&hadc1);
 	uint8_t flag = 1;
 	volatile uint16_t bits_idx = 0;
 	TFT_Init(u8InitCmdList);
 	TFT_FillScreen(BLACK);
-	HAL_Delay(100);
-	start_time = HAL_GetTick();
-  TFT_PlayBadApple();
-  /*/while (1)
+	delay_ms(100);
+	start_time = millis();
+  while (1)
   {
 		char buffer[16];
 		float sum = 0;
 		for (uint8_t i = 0; i < 10; i++) 
 		{
-			HAL_ADC_Start(&hadc1);
-			HAL_ADC_PollForConversion(&hadc1, 100);
-			sum += HAL_ADC_GetValue(&hadc1) * 22.0/273;
-			HAL_Delay(10);
+			adc1_start();
+			adc1_poll();
+			sum += adc1_getvalue() * 22.0/273;
+			delay_ms(10);
 		}
 		temp = sum / 10.0 - 8;
 		snprintf(buffer, sizeof(buffer), "%ld", lround(temp));
 		TFT_WriteString(buffer);
 		x = 0; y = 0;
-		if (temp < 23) //off fan
-		{
-			if (on) 
-			{
-				Midea_Function(POWER);
-				on = 0;
-				HAL_Delay(1000);
-			}
-		}
-		else if (temp < 25) //silent mode
-		{
-			if (!on) 
-			{
-				Midea_Function(POWER);
-				on = 1;
-				HAL_Delay(1000);
-			}
-			if (!silent) 
-			{
-				Midea_Function(SILENT);
-				silent = 1;
-				HAL_Delay(1000);
-			}
-		}
-		else
-		{ 
-			if (!on) 
-			{
-				Midea_Function(POWER);
-				on = 1;
-				HAL_Delay(1000);
-			}
-			if (silent) 
-			{
-				Midea_Function(SILENT);
-				silent = 0;
-				HAL_Delay(1000);
-			}
-			if (temp < 28) current_speed = 1;
-			else if (temp < 32) current_speed = 2;
-			else current_speed = 3;
-			diff = current_speed - previous_speed;
-			if (diff !=0) 
-			{
-				if (diff <0) diff += 3;
-				for (uint8_t i = 0; i < diff; i++) 
-				{
-					Midea_Function(SPEED);
-					HAL_Delay(1000);
-				}
-			}
-			previous_speed = current_speed;
-		}
-		HAL_Delay(1000);
+		Midea_UpdateByTemp(temp);
+		delay_ms(1000);
 	}
-    /*/
 }
 void clock_init(void) 
 {
@@ -167,7 +121,7 @@ void adc1_init(void)
   }
 
   ADC1->CR2 |= ADC_CR2_RSTCAL;
-  while (ADC1->CR2 * ADC_CR2_RSTCAL);
+  while (ADC1->CR2 & ADC_CR2_RSTCAL);
 
   ADC1->CR2 |= ADC_CR2_CAL;
   while (ADC1->CR2 & ADC_CR2_CAL);
@@ -183,7 +137,7 @@ void adc1_poll(void)
   while (!(ADC1->SR & ADC_SR_EOC));
 }
 
-uint16_t adc_getvalue(void) 
+uint16_t adc1_getvalue(void) 
 {
   return (uint16_t)ADC1->DR;
 }
@@ -253,5 +207,16 @@ void spi1_master_transmit(uint8_t data)
   while (!(SPI1->SR & SPI_SR_TXE));
 
   //Wait for SPI done
+  while (SPI1->SR & SPI_SR_BSY);
+}
+
+void spi1_master_transmit_buf(const uint8_t *data, uint16_t len)
+{
+  for (uint16_t i = 0; i < len; i++)
+  {
+    while (!(SPI1->SR & SPI_SR_TXE));
+    SPI1->DR = data[i];
+  }
+  while (!(SPI1->SR & SPI_SR_TXE));
   while (SPI1->SR & SPI_SR_BSY);
 }

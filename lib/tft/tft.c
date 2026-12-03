@@ -1,18 +1,16 @@
 #include "tft.h"
 static void TFT_WriteCMD(uint8_t cmd) 
 {
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 0);
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, 0);
+	GPIOB->BSRR = GPIO_BSRR_BR0 | GPIO_BSRR_BR1;
 	spi1_master_transmit(cmd);
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 1);
+	GPIOB->BSRR = GPIO_BSRR_BS0;
 }
 
 static void TFT_WriteData(uint8_t data) 
 {
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 0);
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, 1); //A0 data
+	GPIOB->BSRR = GPIO_BSRR_BR0 | GPIO_BSRR_BS1; //A0 data
 	spi1_master_transmit(data);
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 1);
+	GPIOB->BSRR = GPIO_BSRR_BS0;
 }
 
 static void TFT_SetPos(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2) 
@@ -33,11 +31,11 @@ static void TFT_SetPos(uint8_t x1, uint8_t y1, uint8_t x2, uint8_t y2)
 void TFT_Init(const uint8_t* cmdList) 
 {
 	// Hardware reset
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_RESET);
-	HAL_Delay(20);
+	GPIOB->BSRR = GPIO_BSRR_BR10;
+	delay_ms(20);
 
-	HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);
-	HAL_Delay(120);
+	GPIOB->BSRR = GPIO_BSRR_BS10;
+	delay_ms(120);
 	while (*cmdList != TFT_CMD_EOF) 
 	{
 		TFT_WriteCMD(*cmdList++);
@@ -45,7 +43,7 @@ void TFT_Init(const uint8_t* cmdList)
 		cmdList++;
 		for (uint8_t i = 0; i < len; i++) TFT_WriteData(*cmdList++);
 	}
-	HAL_Delay(100);
+	delay_ms(100);
 }
 void TFT_FillScreen (uint16_t color) 
 {
@@ -69,12 +67,11 @@ void TFT_WriteChar(uint8_t ch)
 		{
 			uint16_t color = ((Font7x10[index*10+i]>>(15-j))&1) ? WHITE : BLACK; // set color
 			
-			HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 0); //en pulse
-			HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, 1); //data
+			GPIOB->BSRR = GPIO_BSRR_BR0 | GPIO_BSRR_BS1; //CS low, A0 data
 			
 			uint8_t data[2] = {color >> 8, color & 0xFF}; // msb
-			HAL_SPI_Transmit(&hspi1, data, 2, 100);
-			HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, 1);
+			spi1_master_transmit_buf(data, 2);
+			GPIOB->BSRR = GPIO_BSRR_BS0;
 		}
 	}
 }
@@ -220,16 +217,10 @@ void TFT_PlayBadApple(void)
                  * ======================================== */
                 if (line_pixel_count == LINE_PIXELS)
                 {
-									HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_RESET);
-									HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, GPIO_PIN_SET);
+									GPIOB->BSRR = GPIO_BSRR_BR0 | GPIO_BSRR_BS1;
                     /* Send 128 RGB565 pixels = 256 bytes */
-                    HAL_SPI_Transmit(
-                        &hspi1,
-                        line_buffer,
-                        LINE_BYTES,
-                        HAL_MAX_DELAY
-                    );
-									HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_SET);
+                    spi1_master_transmit_buf(line_buffer, LINE_BYTES);
+									GPIOB->BSRR = GPIO_BSRR_BS0;
                     line_pixel_count = 0;
                     line_number++;
                 }
@@ -251,7 +242,7 @@ void TFT_PlayBadApple(void)
         }
 			uint32_t target_time = 
 				start_time + ((frame+1)*1000)/15;
-			while ((int32_t)(HAL_GetTick()-target_time)<0) 
+			while ((int32_t)(millis()-target_time)<0) 
 			{
 			}
     }

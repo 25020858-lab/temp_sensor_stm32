@@ -11,14 +11,19 @@ typedef enum
 }Midea_FunctionEnumTypeDef;
 typedef enum 
 {
-	OFF,
-	SP1,
-	SP2,
-	SP3,
-	RT,
-	M,
-	SL,
-}Midea_StateTypeDef;
+	MIDEA_MODE_NORMAL = 0,
+	MIDEA_MODE_RHYTHM = 1,
+	MIDEA_MODE_NIGHT  = 2,
+	MIDEA_MODE_SILENT = 3,
+	MIDEA_MODE_COUNT  = 4
+} Midea_ModeTypeDef;
+
+typedef struct
+{
+	uint8_t           on;    // 0: OFF, 1: ON
+	Midea_ModeTypeDef mode;  // NORMAL -> RHYTHM -> NIGHT -> SILENT -> NORMAL
+	uint8_t           speed; // 0: SP1, 1: SP2, 2: SP3
+} Midea_FanState;
 static const uint8_t function__bit_arr[6][48] = {
     {1, 0, 0, 0, 0, 0, 0, 0,
     0, 1, 1, 1, 1, 1, 1, 1,
@@ -43,7 +48,7 @@ static const uint8_t function__bit_arr[6][48] = {
 		
 		{1, 0, 0, 0, 0, 0, 0, 0,
     0, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 0, 1, 0, 0, 0, 0,      //timer
+    1, 1, 0, 1, 0, 0, 0, 0,      //mode
     0, 0, 1, 0, 1, 1, 1, 1,
     1, 1, 0, 1, 0, 0, 0, 0,
     0, 0, 1, 0, 1, 1, 1, 1},
@@ -51,7 +56,7 @@ static const uint8_t function__bit_arr[6][48] = {
 		{1, 0, 0, 0, 0, 0, 0, 0,
     0, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 0, 0, 0, 0,
-    0, 0, 0, 0, 1, 1, 1, 1,
+    0, 0, 0, 0, 1, 1, 1, 1,      //silent
     1, 1, 1, 1, 0, 0, 0, 0,
     0, 0, 0, 0, 1, 1, 1, 1},
 		
@@ -62,9 +67,12 @@ static const uint8_t function__bit_arr[6][48] = {
     0, 0, 0, 0, 1, 0, 1, 0,
     1, 1, 1, 1, 0, 1, 0, 1}
 };
+void Midea_Delay_us(uint16_t time);
+void delay_ms(uint32_t ms);
 void Midea_Function(Midea_FunctionEnumTypeDef function);
-uint8_t saved_speed = 1;
-uint8_t current_speed = 1;
+void Midea_SetState(Midea_FanState target);
+void Midea_UpdateByTemp(float temp);
+Midea_FanState Midea_GetState(void);
 #endif
 
 

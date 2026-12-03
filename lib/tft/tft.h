@@ -1,9 +1,12 @@
 #ifndef TFT_H
-#include "stm32f1xx_hal.h"
+#define TFT_H
+#include "stm32f1xx.h"
 #include <stdint.h>
-extern SPI_HandleTypeDef hspi1;
 extern uint32_t start_time;
+extern void delay_ms(uint32_t ms);
+extern uint32_t millis(void);
 extern void spi1_master_transmit(uint8_t data);
+extern void spi1_master_transmit_buf(const uint8_t *data, uint16_t len);
 #define TFT_CMD_EOF        0xFF
 #define WHITE              0xFFFF
 #define BLACK              0x0000
