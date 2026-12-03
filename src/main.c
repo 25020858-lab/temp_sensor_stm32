@@ -10,7 +10,6 @@ SPI_HandleTypeDef hspi1;
 
 TIM_HandleTypeDef htim3;
 TIM_HandleTypeDef htim4;
-static void MX_ADC1_Init(void);
 
 void clock_init(void);
 void gpio_init(void);
